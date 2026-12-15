@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Recorrido</title>
+<meta name="description" content="Cargá un inicio, varias paradas y un final: Recorrido calcula el orden más rápido para pasar por todas.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Recorrido">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="map" aria-label="Mapa"></div>
+
+<button id="locate" class="fab" aria-label="Centrar en mi ubicación">
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2 4 20l8-4 8 4z" fill="currentColor" transform="rotate(45 12 12)"/></svg>
+</button>
+
+<section id="sheet" aria-label="Planificador de recorrido">
+  <div id="grab" aria-hidden="true"><span></span></div>
+
+  <form id="searchbar" role="search" autocomplete="off">
+    <label class="field">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <input id="q" type="search" enterkeyhint="search" placeholder="Buscar una parada" aria-label="Buscar lugar o dirección">
+    </label>
+    <button type="button" id="cancel" class="link" hidden>Cancelar</button>
+  </form>
+
+  <div id="body">
+    <div id="results" hidden>
+      <p id="target-note"></p>
+      <ul id="hits"></ul>
+    </div>
+
+    <div id="plan">
+      <div id="summary" hidden></div>
+
+      <h2>Recorrido</h2>
+      <ol id="route"></ol>
+
+      <h2>Al terminar</h2>
+      <div class="seg" id="endmode" role="radiogroup" aria-label="Al terminar">
+        <button type="button" role="radio" data-v="fixed">Ir a un final</button>
+        <button type="button" role="radio" data-v="loop">Volver al inicio</button>
+        <button type="button" role="radio" data-v="open">Quedarme en la última</button>
+      </div>
+
+      <h2>Cómo vas</h2>
+      <div class="seg" id="mode" role="radiogroup" aria-label="Medio de transporte">
+        <button type="button" role="radio" data-v="car">En auto</button>
+        <button type="button" role="radio" data-v="bike">En bici</button>
+        <button type="button" role="radio" data-v="foot">A pie</button>
+      </div>
+
+      <p class="hint">Mantené apretado el mapa para agregar un punto sin buscarlo.</p>
+      <button type="button" id="clear" class="link danger">Borrar todo el recorrido</button>
+    </div>
+  </div>
+
+</section>
+
+<div id="cta">
+    <button type="button" id="go" class="primary">Calcular ruta óptima</button>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
