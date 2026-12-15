@@ -20,7 +20,7 @@ Web app (PWA) para iPhone: cargás un inicio, varias paradas y un final, y calcu
 - Guarda el recorrido en el teléfono y funciona en modo claro y oscuro.
 
 ## Servicios que usa (gratis, sin clave)
-- Mapa: CARTO basemaps sobre OpenStreetMap.
+- Mapa: tiles estándar de OpenStreetMap (en modo oscuro se invierten con CSS).
 - Búsqueda: Photon (komoot), con Nominatim de respaldo.
 - Rutas y matriz de tiempos: OSRM en routing.openstreetmap.de.
 

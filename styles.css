@@ -162,3 +162,6 @@ h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 0 6px;
 }
 .total, .total-sub, .leg, .dot, .pin { font-variant-numeric: tabular-nums; }
 #cta[hidden] { display: none; }
+@media (prefers-color-scheme: dark) {
+  .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.6); }
+}

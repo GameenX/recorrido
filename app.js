@@ -27,17 +27,11 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 /* ================= Map ================= */
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const map = L.map('map', { zoomControl: false, tapHold: true, zoomSnap: 0.25, attributionControl: true }).setView([-34.6037, -58.3816], 12);
-let tiles;
-function setTiles() {
-  if (tiles) tiles.remove();
-  const style = dark.matches ? 'dark_all' : 'rastertiles/voyager';
-  tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`, {
-    subdomains: 'abcd', maxZoom: 20, detectRetina: false,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>',
-  }).addTo(map);
-}
-setTiles();
-dark.addEventListener('change', setTiles);
+// OpenStreetMap's own tiles: free, no key. Dark mode is drawn by inverting them in CSS.
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+}).addTo(map);
 
 const markerLayer = L.layerGroup().addTo(map);
 let lineLayer = null, meMarker = null;
@@ -501,14 +495,14 @@ async function optimise() {
 }
 
 /* ================= Geolocation ================= */
-function locate(cb) {
+function locate(cb, quiet = false) {
   if (!navigator.geolocation) { toast('Este dispositivo no comparte la ubicación.'); return; }
   navigator.geolocation.getCurrentPosition(pos => {
     me = { lat: pos.coords.latitude, lon: pos.coords.longitude };
     if (meMarker) meMarker.setLatLng([me.lat, me.lon]);
     else meMarker = L.marker([me.lat, me.lon], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(map);
     cb?.(me);
-  }, () => toast('Activá la ubicación para Safari en Ajustes › Privacidad › Localización.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  }, () => quiet || toast('Activá la ubicación para Safari en Ajustes › Privacidad › Localización.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
 }
 
 /* ================= Events ================= */
@@ -592,8 +586,8 @@ map.on('contextmenu', async e => {
 /* ================= Boot ================= */
 render();
 requestAnimationFrame(() => {
-  setSnap(S.result ? 'half' : (S.stops.length || S.start ? 'half' : 'peek'), false);
-  if (S.start || S.stops.length) fitAll(); else locate(pos => map.setView([pos.lat, pos.lon], 14));
+  setSnap('half', false);
+  if (S.start || S.stops.length) fitAll(); else locate(pos => map.setView([pos.lat, pos.lon], 14), true);
 });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
