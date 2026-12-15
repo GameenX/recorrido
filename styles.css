@@ -13,7 +13,7 @@
   --bot: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body {
   margin: 0; overflow: hidden; background: var(--paper); color: var(--ink);
   font: 16px/1.45 var(--font);
@@ -165,3 +165,5 @@ h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 0 6px;
 @media (prefers-color-scheme: dark) {
   .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.6); }
 }
+/* keep the last results reachable above the iOS keyboard */
+.searching #body { padding-bottom: calc(var(--kb, 0px) + 24px); }

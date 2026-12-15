@@ -252,7 +252,7 @@ function openSearch(t) {
   $('results').hidden = false; $('cancel').hidden = false;
   renderTargetNote();
   if (!$('q').value) renderHits(null);
-  if (innerWidth < 900) setSnap('full');
+  if (innerWidth < 900) setSnap('full', false); // jump, so iOS never sees the field low on screen
 }
 function closeSearch() {
   target = null; seq++;
@@ -506,7 +506,25 @@ function locate(cb, quiet = false) {
 }
 
 /* ================= Events ================= */
+// Open the sheet before the field takes focus: if it is still half-open when the keyboard
+// appears, iOS scrolls the whole page up and the field ends up above the screen.
+$('q').addEventListener('pointerdown', () => { if (!target) openSearch(); });
+// the sheet moved under the finger, so give the field focus ourselves when the touch ends
+const grabFocus = e => { if (document.activeElement !== $('q')) { e.preventDefault(); $('q').focus({ preventScroll: true }); } };
+$('q').addEventListener('touchend', grabFocus);
+$('q').addEventListener('pointerup', e => { if (e.pointerType === 'mouse') grabFocus(e); });
 $('q').addEventListener('focus', () => { if (!target) openSearch(); });
+// The page itself must never scroll; only the list inside the sheet does
+const pin = () => { if (scrollX || scrollY) scrollTo(0, 0); };
+addEventListener('scroll', pin, { passive: true });
+if (window.visualViewport) {
+  const vv = visualViewport;
+  const kb = () => {
+    pin();
+    document.documentElement.style.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px');
+  };
+  vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb);
+}
 let qT;
 $('q').addEventListener('input', e => {
   clearTimeout(qT);
@@ -516,7 +534,7 @@ $('q').addEventListener('input', e => {
 });
 $('searchbar').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (q) search(q); });
 $('cancel').addEventListener('click', closeSearch);
-$('target-note').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; target = b.dataset.t; renderTargetNote(); $('q').focus(); });
+$('target-note').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; target = b.dataset.t; renderTargetNote(); $('q').focus({ preventScroll: true }); });
 $('hits').addEventListener('click', e => {
   const b = e.target.closest('[data-i]'); if (!b) return;
   const p = hits[+b.dataset.i], as = target;
@@ -531,8 +549,8 @@ $('route').addEventListener('click', e => {
     if (t.dataset.rm === 'start') S.start = null; else if (t.dataset.rm === 'end') S.end = null; else return removeStop(t.dataset.rm);
     invalidate(); save(); render(); return;
   }
-  if (t.dataset.add) { openSearch('stop'); $('q').focus(); return; }
-  if (t.dataset.k) { const p = S[t.dataset.k]; if (p) focusPlace(p); else { openSearch(t.dataset.k); $('q').focus(); } return; }
+  if (t.dataset.add) { openSearch('stop'); $('q').focus({ preventScroll: true }); return; }
+  if (t.dataset.k) { const p = S[t.dataset.k]; if (p) focusPlace(p); else { openSearch(t.dataset.k); $('q').focus({ preventScroll: true }); } return; }
   if (t.dataset.id) {
     const p = S.stops.find(x => x.id === t.dataset.id); if (!p) return;
     if (S.result && t.classList.contains('dot')) {
