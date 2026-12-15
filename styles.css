@@ -141,10 +141,11 @@ h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 0 6px;
 .primary.busy { opacity: .75; }
 .searching #cta, .searching #plan { display: none; }
 
-#toast { position: fixed; z-index: 900; left: 50%; top: calc(var(--top) + 14px); transform: translate(-50%, -150%);
+/* bottom of the screen, above the main button and the keyboard, so it never covers the search field */
+#toast { position: fixed; z-index: 900; left: 50%; bottom: calc(var(--kb, 0px) + var(--bot) + 88px); transform: translate(-50%, 12px);
   max-width: min(92vw, 420px); padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--paper);
-  font-size: 15px; font-weight: 500; transition: transform .25s; pointer-events: none; }
-#toast.show { transform: translate(-50%, 0); }
+  font-size: 15px; font-weight: 500; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; box-shadow: 0 6px 20px rgb(0 0 0 / .25); }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- Desktop / iPad landscape ---------- */
 @media (min-width: 900px) {
@@ -167,3 +168,28 @@ h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 0 6px;
 }
 /* keep the last results reachable above the iOS keyboard */
 .searching #body { padding-bottom: calc(var(--kb, 0px) + 24px); }
+
+/* ---------- Saved places ---------- */
+.star svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.star.on { color: var(--route); }
+.star.on svg { fill: currentColor; }
+#hits .group { font-size: 13px; font-weight: 600; color: var(--muted); padding: 14px 0 2px; }
+#hits .hit-saved { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+#hits .hit-saved > button:first-child { display: flex; align-items: center; gap: 12px; border-bottom: 0; flex: 1; }
+#hits .hit-saved .star { flex: none; display: grid; }
+#hits .edit { width: auto; border-bottom: 0; padding: 0 4px 0 12px; font-size: 14px; font-weight: 600; color: var(--route); }
+
+dialog { border: 0; padding: 0; border-radius: 18px; background: var(--paper); color: var(--ink);
+  width: min(92vw, 400px); box-shadow: 0 12px 40px rgb(0 0 0 / .3); margin: auto auto calc(var(--kb, 0px) + 24px); }
+@media (min-width: 600px) { dialog { margin: auto; } }
+dialog::backdrop { background: rgb(0 0 0 / .4); }
+#saveform { padding: 20px 18px 10px; display: flex; flex-direction: column; }
+#saveform h3 { margin: 0; font-size: 20px; line-height: 1.2; }
+#save-addr { margin: 6px 0 16px; color: var(--muted); font-size: 14px; }
+#saveform label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+#save-name { height: 46px; border: 0; border-radius: 12px; padding: 0 12px; background: var(--raised); color: var(--ink); font: 500 16px var(--font); }
+#save-name:focus { outline: 2px solid var(--route); }
+.dlg-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 16px; }
+.dlg-actions .primary { min-height: 48px; font-size: 16px; }
+.ghost { border: 0; border-radius: 14px; background: var(--raised); font-weight: 600; min-height: 48px; }
+#save-del { align-self: center; margin-top: 4px; }

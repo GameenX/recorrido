@@ -16,6 +16,14 @@ const STORE = 'recorrido.v1';
 let S = { start: null, end: null, stops: [], endMode: 'fixed', mode: 'car', result: null, done: [] };
 try { const raw = localStorage.getItem(STORE); if (raw) S = { ...S, ...JSON.parse(raw) }; } catch {}
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch {} };
+// Saved places: { id, label, name, sub, lat, lon }, kept on this phone only
+const SAVED_KEY = 'recorrido.saved';
+let SAVED = [];
+try { SAVED = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); } catch {}
+const saveSaved = () => { try { localStorage.setItem(SAVED_KEY, JSON.stringify(SAVED)); } catch {} };
+const near = (a, b) => Math.abs(a.lat - b.lat) < 0.0002 && Math.abs(a.lon - b.lon) < 0.0002; // ~20 m
+const savedFor = p => p && SAVED.find(s => near(s, p));
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 let target = null;              // 'start' | 'stop' | 'end' while searching
 let me = null;                  // last known position
 let seq = 0;
@@ -232,14 +240,40 @@ async function reverse(lat, lon) {
   return { id: uid(), name: 'Punto en el mapa', sub: `${lat.toFixed(5)}, ${lon.toFixed(5)}`, lat, lon };
 }
 
-let hits = [];
-function renderHits(list, err) {
-  hits = list || [];
-  const ul = $('hits');
-  if (err) { ul.innerHTML = `<li class="empty">${esc(err)}</li>`; return; }
-  if (!list) { ul.innerHTML = ''; return; }
-  if (!list.length) { ul.innerHTML = `<li class="empty">No encontramos ese lugar. Probá con la calle y la altura, o el nombre del barrio.</li>`; return; }
-  ul.innerHTML = list.map((p, i) => `<li><button type="button" data-i="${i}"><b>${esc(p.name)}</b><small>${esc(p.sub)}</small></button></li>`).join('');
+// Saved places that match what was typed: every word has to start a word of the label or the address
+function savedMatches(q) {
+  const words = norm(q).split(/[\s,]+/).filter(Boolean);
+  const score = s => {
+    const label = norm(s.label), all = `${label} ${norm(s.name)} ${norm(s.sub)}`.split(/[\s,]+/);
+    if (!words.every(w => all.some(t => t.startsWith(w)))) return -1;
+    return label.startsWith(words.join(' ')) ? 0 : words.every(w => label.split(/\s+/).some(t => t.startsWith(w))) ? 1 : 2;
+  };
+  return SAVED.map(s => [score(s), s]).filter(([n]) => n >= 0)
+    .sort((a, b) => a[0] - b[0] || a[1].label.localeCompare(b[1].label, 'es')).map(([, s]) => s);
+}
+const fromSaved = s => ({ id: uid(), name: s.label, sub: [s.name !== s.label ? s.name : '', s.sub].filter(Boolean).join(', '), lat: s.lat, lon: s.lon });
+const STAR = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.6l6-.9z"/></svg>';
+
+let hits = [], lastRemote = null;
+// remote: results from the map search (null while nothing was searched). Saved matches always go first.
+function renderHits(remote = lastRemote, err) {
+  lastRemote = remote;
+  const q = $('q').value.trim();
+  const mine = q ? savedMatches(q) : [...SAVED].sort((a, b) => a.label.localeCompare(b.label, 'es'));
+  hits = [...mine.map(fromSaved), ...(remote || [])];
+  const out = [];
+  if (mine.length) {
+    out.push(`<li class="group">Guardados</li>`);
+    mine.forEach((s, i) => out.push(`<li class="hit-saved"><button type="button" data-i="${i}"><span class="star on">${STAR}</span><span><b>${esc(s.label)}</b><small>${esc(fromSaved(s).sub)}</small></span></button><button type="button" class="row-act edit" data-edit="${esc(s.id)}" aria-label="Editar ${esc(s.label)}">Editar</button></li>`));
+  }
+  if (remote?.length) {
+    if (mine.length) out.push(`<li class="group">En el mapa</li>`);
+    remote.forEach((p, i) => out.push(`<li><button type="button" data-i="${mine.length + i}"><b>${esc(p.name)}</b><small>${esc(p.sub)}</small></button></li>`));
+  }
+  if (err) out.push(`<li class="empty">${esc(err)}</li>`);
+  else if (remote && !remote.length && !mine.length) out.push(`<li class="empty">No encontramos ese lugar. Probá con la calle y la altura, o el nombre del barrio.</li>`);
+  else if (!q && !mine.length) out.push(`<li class="empty">Tocá la estrella de una parada para guardarla con un nombre tuyo. Después la encontrás acá escribiendo ese nombre.</li>`);
+  $('hits').innerHTML = out.join('');
 }
 const targetLabel = { start: 'el inicio', stop: 'una parada', end: 'el final' };
 function renderTargetNote() {
@@ -280,11 +314,13 @@ function addPlace(p, as) {
 function removeStop(id) { S.stops = S.stops.filter(p => p.id !== id); invalidate(); save(); render(); }
 
 /* ================= Rendering ================= */
-function row({ cls, dot = '', place, ph, sub, act = '', data = '', liCls = '' }) {
+function row({ cls, dot = '', place, ph, sub, act = '', data = '', liCls = '', key }) {
+  const sv = key && place && savedFor(place);
+  const star = key && place ? `<button type="button" class="row-act star${sv ? ' on' : ''}" data-save="${esc(key)}" aria-label="${sv ? `Guardado como ${esc(sv.label)}` : `Guardar ${esc(place.name)}`}">${STAR}</button>` : '';
   return `<li class="${liCls}">
     <button type="button" class="dot ${cls}" ${data} aria-label="${esc(ph || place?.name || '')}">${esc(dot)}</button>
     <button type="button" class="txt ${place ? '' : 'placeholder'}" ${data}><b>${esc(place ? place.name : ph)}</b>${sub ? `<small>${sub}</small>` : place?.sub ? `<small>${esc(place.sub)}</small>` : ''}</button>
-    ${act}
+    ${star}${act}
   </li>`;
 }
 
@@ -294,7 +330,7 @@ function render() {
   const html = [];
 
   html.push(row({
-    cls: 'start', place: S.start, ph: 'Elegí dónde arrancás', data: 'data-k="start"',
+    cls: 'start', place: S.start, ph: 'Elegí dónde arrancás', data: 'data-k="start"', key: 'start',
     act: S.start ? `<button type="button" class="row-act" data-rm="start" aria-label="Quitar inicio">×</button>` : `<button type="button" class="chip" data-me="1">Mi ubicación</button>`,
   }));
 
@@ -303,7 +339,7 @@ function render() {
     const done = R && S.done.includes(p.id);
     const sub = leg ? `<span class="leg">+${esc(fmtTime(leg.duration))}</span>${p.sub ? ' · ' + esc(p.sub) : ''}` : '';
     html.push(row({
-      cls: `stop${done ? ' done' : ''}`, dot: R ? i + 1 : '', place: p, sub, data: `data-id="${esc(p.id)}"`, liCls: done ? 'done-row' : '',
+      cls: `stop${done ? ' done' : ''}`, dot: R ? i + 1 : '', place: p, sub, key: p.id, data: `data-id="${esc(p.id)}"`, liCls: done ? 'done-row' : '',
       act: R ? `<a class="chip" href="${esc(appleLink(p))}" target="_blank" rel="noopener">Ir</a>` : `<button type="button" class="row-act" data-rm="${esc(p.id)}" aria-label="Quitar ${esc(p.name)}">×</button>`,
     }));
   });
@@ -313,7 +349,7 @@ function render() {
   if (S.endMode === 'fixed') {
     const leg = R?.legs?.[ord.length];
     html.push(row({
-      cls: 'end', place: S.end, ph: 'Elegí dónde terminás', data: 'data-k="end"',
+      cls: 'end', place: S.end, ph: 'Elegí dónde terminás', data: 'data-k="end"', key: 'end',
       sub: leg && S.end ? `<span class="leg">+${esc(fmtTime(leg.duration))}</span>${S.end.sub ? ' · ' + esc(S.end.sub) : ''}` : '',
       act: S.end ? `<button type="button" class="row-act" data-rm="end" aria-label="Quitar final">×</button>` : (S.start ? `<button type="button" class="chip" data-same="1">Igual al inicio</button>` : ''),
     }));
@@ -531,12 +567,15 @@ $('q').addEventListener('input', e => {
   clearTimeout(qT);
   const q = e.target.value.trim();
   if (q.length < 3) { seq++; renderHits(null); return; }
+  renderHits(); // saved places answer at once, while the map search waits
   qT = setTimeout(() => search(q), 280);
 });
 $('searchbar').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (q) search(q); });
 $('cancel').addEventListener('click', closeSearch);
 $('target-note').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; target = b.dataset.t; renderTargetNote(); $('q').focus({ preventScroll: true }); });
 $('hits').addEventListener('click', e => {
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { const s = SAVED.find(x => x.id === ed.dataset.edit); if (s) openSaveDialog(s); return; }
   const b = e.target.closest('[data-i]'); if (!b) return;
   const p = hits[+b.dataset.i], as = target;
   closeSearch(); addPlace(p, as); focusPlace(p);
@@ -544,6 +583,11 @@ $('hits').addEventListener('click', e => {
 
 $('route').addEventListener('click', e => {
   const t = e.target.closest('button,a'); if (!t || t.tagName === 'A') return;
+  if (t.dataset.save) {
+    const k = t.dataset.save, p = k === 'start' ? S.start : k === 'end' ? S.end : S.stops.find(x => x.id === k);
+    if (p) openSaveDialog(savedFor(p) || p);
+    return;
+  }
   if (t.dataset.me) { t.textContent = 'Buscando…'; locate(async pos => { addPlace(await reverse(pos.lat, pos.lon), 'start'); focusPlace(pos); }); return; }
   if (t.dataset.same) { S.end = { ...S.start, id: uid() }; invalidate(); save(); render(); return; }
   if (t.dataset.rm) {
@@ -590,16 +634,49 @@ map.on('contextmenu', async e => {
   const { lat, lng } = e.latlng;
   const pop = L.popup({ closeButton: false, offset: [0, -4] }).setLatLng(e.latlng).setContent('<div class="pop"><b>Buscando dirección…</b></div>').openOn(map);
   const p = await reverse(lat, lng);
-  const opts = [['stop', 'Agregar parada'], ['start', 'Usar como inicio'], ['end', 'Usar como final']];
+  const opts = [['stop', 'Agregar parada'], ['start', 'Usar como inicio'], ['end', 'Usar como final'], ['save', 'Guardar']];
   const div = document.createElement('div'); div.className = 'pop';
   const b = document.createElement('b'); b.textContent = p.name; div.append(b);
   const row = document.createElement('div');
   for (const [k, l] of opts) {
     const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = l;
-    btn.onclick = () => { map.closePopup(pop); addPlace(p, k); };
+    btn.onclick = () => { map.closePopup(pop); if (k === 'save') openSaveDialog(savedFor(p) || p); else addPlace(p, k); };
     row.append(btn);
   }
   div.append(row); pop.setContent(div);
+});
+
+/* ================= Save dialog ================= */
+// Called with a saved entry (rename / delete) or with a place from the route or the map (save new)
+let editing = null;
+function openSaveDialog(item) {
+  const isSaved = SAVED.includes(item);
+  editing = item;
+  $('save-title').textContent = isSaved ? 'Editar lugar guardado' : 'Guardar lugar';
+  $('save-addr').textContent = [isSaved ? item.name : item.name, item.sub].filter(Boolean).join(', ');
+  $('save-name').value = isSaved ? item.label : '';
+  $('save-name').placeholder = item.name;
+  $('save-del').hidden = !isSaved;
+  $('savedlg').showModal();
+  setTimeout(() => $('save-name').focus({ preventScroll: true }), 50);
+}
+$('saveform').addEventListener('submit', e => {
+  e.preventDefault();
+  const item = editing; if (!item) return;
+  const label = $('save-name').value.trim() || item.name;
+  if (SAVED.includes(item)) item.label = label;
+  else SAVED.push({ id: uid(), label, name: item.name, sub: item.sub || '', lat: item.lat, lon: item.lon });
+  saveSaved(); $('savedlg').close(); editing = null;
+  toast(`Guardado como ${label}`);
+  render(); if (target) renderHits();
+});
+$('save-cancel').addEventListener('click', () => { $('savedlg').close(); editing = null; });
+$('save-del').addEventListener('click', () => {
+  const item = editing; if (!item) return;
+  SAVED = SAVED.filter(s => s !== item); saveSaved();
+  $('savedlg').close(); editing = null;
+  toast(`Quitaste ${item.label} de guardados`);
+  render(); if (target) renderHits();
 });
 
 /* ================= Boot ================= */

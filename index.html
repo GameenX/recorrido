@@ -75,6 +75,20 @@
     <button type="button" id="go" class="primary">Calcular ruta óptima</button>
 </div>
 
+<dialog id="savedlg" aria-labelledby="save-title">
+  <form id="saveform" method="dialog">
+    <h3 id="save-title">Guardar lugar</h3>
+    <p id="save-addr"></p>
+    <label for="save-name">Nombre para encontrarlo</label>
+    <input id="save-name" type="text" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="60">
+    <div class="dlg-actions">
+      <button type="button" id="save-cancel" class="ghost">Cancelar</button>
+      <button type="submit" class="primary">Guardar</button>
+    </div>
+    <button type="button" id="save-del" class="link danger" hidden>Quitar de guardados</button>
+  </form>
+</dialog>
+
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="vendor/leaflet.js"></script>
