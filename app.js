@@ -78,8 +78,9 @@ function animateLine() {
 
 function visiblePad() {
   if (innerWidth >= 900) return { tl: [420, 40], br: [40, 40] };
-  const r = $('sheet').getBoundingClientRect();
-  return { tl: [30, 70], br: [30, Math.max(40, innerHeight - r.top + 20)] };
+  // use where the sheet is going, not where it is mid-animation
+  const shown = $('sheet').offsetHeight - snapY(snap);
+  return { tl: [30, 70], br: [30, Math.max(40, shown + 20)] };
 }
 function fitAll() {
   const pts = [S.start, S.endMode === 'fixed' ? S.end : null, ...S.stops].filter(Boolean).map(p => [p.lat, p.lon]);
