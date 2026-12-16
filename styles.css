@@ -156,6 +156,7 @@ h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 0 6px;
   #body { padding-bottom: 96px; }
   .leaflet-top { top: 0; }
   .fab { top: 16px; right: 16px; }
+  .fab.second { top: 68px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -217,3 +218,8 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 #tt-key:focus { outline: 2px solid var(--route); }
 .dlg-err { margin: 8px 0 0; color: var(--danger); font-size: 14px; font-weight: 600; }
 #tt-del { align-self: center; margin-top: 4px; }
+
+/* traffic layer toggle, under the locate button */
+.fab.second { top: calc(var(--top) + 64px); color: var(--muted); }
+.fab.second[aria-pressed=true] { background: var(--route); color: var(--route-ink); }
+.fab[hidden] { display: none; }

@@ -369,9 +369,10 @@ function render() {
   $('departAt').min = localNow();
   const u = ttUsage();
   $('tt-status').textContent = ttKey()
-    ? `Tránsito de TomTom activado. Este mes usaste ${u.matrix.toLocaleString('es-AR')} de ${MATRIX_FREE.toLocaleString('es-AR')} consultas gratis para ordenar paradas.`
+    ? `Tránsito de TomTom activado. Este mes usaste ${u.matrix.toLocaleString('es-AR')} de ${MATRIX_FREE.toLocaleString('es-AR')} consultas gratis para ordenar paradas${u.tiles ? ` y ${u.tiles.toLocaleString('es-AR')} de ${TILES_FREE.toLocaleString('es-AR')} imágenes de tránsito en el mapa` : ''}.`
     : 'Sin tránsito: los tiempos son de calles libres. Configurá TomTom para tener en cuenta el tránsito y elegir la hora de salida.';
   $('tt-open').textContent = ttKey() ? 'Cambiar' : 'Configurar';
+  syncTrafficLayer();
   for (const g of ['endmode', 'mode']) {
     const v = g === 'mode' ? S.mode : S.endMode;
     $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === v));
@@ -505,6 +506,41 @@ async function ttRoute(seqPts, dep) {
 }
 // TomTom returns times with the place's own offset ("2026-12-16T09:12:00-03:00"): show them as written
 const clock = iso => iso ? iso.slice(11, 16) : '';
+
+/* ================= Traffic layer on the map ================= */
+// TomTom's flow tiles colour each street by how slow it is. They cost quota per image, so:
+// big 512 px tiles (4× fewer requests), load only once the map stops moving, and when the layer
+// is hidden it is removed from the map, which cancels pending images and makes no more requests.
+const TILES_FREE = 200000, LAYER_KEY = 'recorrido.trafficLayer';
+map.createPane('traffic'); map.getPane('traffic').style.zIndex = 250; // above the streets, below the route; outside the dark-mode filter
+let trafficLayer = null, trafficErrors = 0, trafficLoaded = 0;
+let trafficOn = (() => { try { return localStorage.getItem(LAYER_KEY) === '1'; } catch { return false; } })();
+function makeTrafficLayer() {
+  const url = `${TT}maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}?apiVersion=2&style=${dark.matches ? 'dark' : 'light'}&tileSize=512&key=${encodeURIComponent(ttKey())}`;
+  const l = L.tileLayer(url, { pane: 'traffic', tileSize: 512, zoomOffset: -1, minZoom: 3, maxZoom: 20, opacity: .85,
+    updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1, attribution: 'Tránsito © TomTom' });
+  trafficErrors = 0; trafficLoaded = 0;
+  l.on('tileload', () => { trafficLoaded++; addUsage('tiles', 1); });
+  l.on('tileerror', () => {
+    // a bad key or a finished quota fails every tile: give up quickly instead of retrying all of them
+    if (++trafficErrors >= 3 && !trafficLoaded) { setTrafficLayer(false); toast('No se pudo mostrar el tránsito en el mapa: revisá la clave de TomTom o el cupo del mes.'); }
+  });
+  return l;
+}
+function syncTrafficLayer() {
+  const can = !!ttKey(), btn = $('traffic');
+  btn.hidden = !can;
+  btn.setAttribute('aria-pressed', can && trafficOn);
+  if (can && trafficOn && !trafficLayer) trafficLayer = makeTrafficLayer().addTo(map);
+  if ((!can || !trafficOn) && trafficLayer) { map.removeLayer(trafficLayer); trafficLayer = null; }
+}
+function setTrafficLayer(on) {
+  trafficOn = on;
+  try { localStorage.setItem(LAYER_KEY, on ? '1' : '0'); } catch {}
+  syncTrafficLayer();
+}
+$('traffic').addEventListener('click', () => { setTrafficLayer(!trafficOn); toast(trafficOn ? 'Mostrando el tránsito en el mapa' : 'Tránsito oculto: no se piden más imágenes'); });
+dark.addEventListener('change', () => { if (trafficLayer) { map.removeLayer(trafficLayer); trafficLayer = null; syncTrafficLayer(); } });
 
 /* ================= Optimisation ================= */
 // D: square matrix of travel cost. s: start index, mids: indices to visit, e: end index or null (open end).
@@ -839,5 +875,5 @@ requestAnimationFrame(() => {
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // test hook
-window.__recorrido = { solve, S: () => S };
+window.__recorrido = { solve, S: () => S }; window.__map = map;
 }
