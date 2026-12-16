@@ -866,6 +866,9 @@ $('save-del').addEventListener('click', () => {
   render(); if (target) renderHits();
 });
 
+// keep the field being typed in visible inside its dialog once the keyboard is up
+for (const id of ['save-name', 'tt-key']) $(id).addEventListener('focus', e => setTimeout(() => e.target.scrollIntoView({ block: 'nearest' }), 350));
+
 /* ================= Boot ================= */
 render();
 requestAnimationFrame(() => {

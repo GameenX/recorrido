@@ -184,6 +184,8 @@ dialog { border: 0; padding: 0; border-radius: 18px; background: var(--paper); c
   width: min(92vw, 400px); box-shadow: 0 12px 40px rgb(0 0 0 / .3); margin: auto auto calc(var(--kb, 0px) + 24px); }
 @media (min-width: 600px) { dialog { margin: auto; } }
 dialog::backdrop { background: rgb(0 0 0 / .4); }
+/* if a dialog does not fit above the keyboard, it scrolls inside instead of hiding under it */
+dialog { max-height: calc(100dvh - var(--top) - var(--kb, 0px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
 #saveform { padding: 20px 18px 10px; display: flex; flex-direction: column; }
 #saveform h3 { margin: 0; font-size: 20px; line-height: 1.2; }
 #save-addr { margin: 6px 0 16px; color: var(--muted); font-size: 14px; }

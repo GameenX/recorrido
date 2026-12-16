@@ -5,5 +5,11 @@
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#ffffff"
+  },
+  "plugins": {
+    "Keyboard": {
+      "resize": "native",
+      "style": "DEFAULT"
+    }
   }
 }
