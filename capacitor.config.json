@@ -4,11 +4,12 @@
   "webDir": "www",
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#ffffff"
+    "backgroundColor": "#ffffff",
+    "scrollEnabled": false
   },
   "plugins": {
     "Keyboard": {
-      "resize": "native",
+      "resize": "none",
       "style": "DEFAULT"
     }
   }

@@ -700,9 +700,17 @@ if (window.visualViewport) {
   const vv = visualViewport;
   const kb = () => {
     pin();
+    if (window.Capacitor?.isNativePlatform?.()) return; // the iOS app gets the height from the keyboard plugin below
     document.documentElement.style.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px');
   };
   vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb);
+}
+// In the iOS app the web view does not shrink for the keyboard; the keyboard plugin reports its height instead
+const KB = window.Capacitor?.Plugins?.Keyboard;
+if (KB?.addListener) {
+  const setKb = h => document.documentElement.style.setProperty('--kb', Math.max(0, h || 0) + 'px');
+  KB.addListener('keyboardWillShow', info => setKb(info?.keyboardHeight));
+  KB.addListener('keyboardWillHide', () => setKb(0));
 }
 let qT;
 $('q').addEventListener('input', e => {

@@ -109,11 +109,6 @@
   <form id="ttform" method="dialog">
     <h3 id="tt-title">Tránsito con TomTom</h3>
     <p class="dlg-text">Con una clave gratis de TomTom, la app ordena las paradas según el tránsito y te dice a qué hora llegás. La clave queda guardada solo en este teléfono.</p>
-    <ol class="steps">
-      <li>Creá una cuenta en <a href="https://developer.tomtom.com/" target="_blank" rel="noopener">developer.tomtom.com</a> (no pide tarjeta).</li>
-      <li>En tu panel, entrá a <b>Keys</b> y copiá la clave.</li>
-      <li>Pegala acá abajo.</li>
-    </ol>
     <label for="tt-key">Clave de TomTom</label>
     <input id="tt-key" type="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     <p id="tt-err" class="dlg-err" role="alert" hidden></p>
@@ -122,6 +117,11 @@
       <button type="submit" id="tt-save" class="primary">Guardar</button>
     </div>
     <button type="button" id="tt-del" class="link danger" hidden>Quitar la clave</button>
+    <ol class="steps">
+      <li>Creá una cuenta en <a href="https://developer.tomtom.com/" target="_blank" rel="noopener">developer.tomtom.com</a> (no pide tarjeta).</li>
+      <li>En tu panel, entrá a <b>Keys</b> y copiá la clave.</li>
+      <li>Pegala en el campo de arriba y tocá Guardar.</li>
+    </ol>
   </form>
 </dialog>
 

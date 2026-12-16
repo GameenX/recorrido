@@ -181,11 +181,13 @@ h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 0 6px;
 #hits .edit { width: auto; border-bottom: 0; padding: 0 4px 0 12px; font-size: 14px; font-weight: 600; color: var(--route); }
 
 dialog { border: 0; padding: 0; border-radius: 18px; background: var(--paper); color: var(--ink);
-  width: min(92vw, 400px); box-shadow: 0 12px 40px rgb(0 0 0 / .3); margin: auto auto calc(var(--kb, 0px) + 24px); }
-@media (min-width: 600px) { dialog { margin: auto; } }
+  width: min(92vw, 400px); box-shadow: 0 12px 40px rgb(0 0 0 / .3);
+  /* upper part of the screen, like iOS alerts: the keyboard comes up from the bottom and can never cover it */
+  margin: calc(var(--top) + 16px) auto auto; }
+@media (min-width: 600px) and (min-height: 700px) { dialog { margin: auto; } }
 dialog::backdrop { background: rgb(0 0 0 / .4); }
 /* if a dialog does not fit above the keyboard, it scrolls inside instead of hiding under it */
-dialog { max-height: calc(100dvh - var(--top) - var(--kb, 0px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+dialog { max-height: calc(100dvh - var(--top) - var(--kb, 0px) - 32px); overflow-y: auto; overscroll-behavior: contain; }
 #saveform { padding: 20px 18px 10px; display: flex; flex-direction: column; }
 #saveform h3 { margin: 0; font-size: 20px; line-height: 1.2; }
 #save-addr { margin: 6px 0 16px; color: var(--muted); font-size: 14px; }
@@ -211,7 +213,7 @@ dialog { max-height: calc(100dvh - var(--top) - var(--kb, 0px) - 24px); overflow
 .traffic { margin: 8px 0 0; font-size: 15px; font-weight: 600; }
 .traffic.off { color: var(--muted); font-weight: 500; font-size: 14px; }
 .dlg-text { margin: 6px 0 10px; color: var(--muted); font-size: 15px; line-height: 1.45; }
-.steps { margin: 0 0 16px; padding-left: 1.3em; font-size: 15px; line-height: 1.5; }
+.steps { margin: 14px 0 4px; padding-left: 1.3em; font-size: 15px; line-height: 1.5; }
 .steps a { color: var(--route); font-weight: 600; }
 #ttform { padding: 20px 18px 10px; display: flex; flex-direction: column; }
 #ttform h3 { margin: 0; font-size: 20px; line-height: 1.2; }
