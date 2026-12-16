@@ -1,0 +1,73 @@
+# Builds the iOS app (Capacitor wrapper around the web app) as an UNSIGNED .ipa
+# and publishes it as a GitHub release. Sign and install it with Sideloadly or AltStore.
+name: App de iOS (.ipa sin firmar)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['ios-v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Copiar la web al proyecto de iOS
+        run: npm run www && npx cap sync ios
+
+      - name: Versión de Xcode
+        run: xcodebuild -version
+
+      - name: Compilar sin firmar
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Armar el .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Recorrido.ipa Payload
+          ls -lh Recorrido.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Recorrido-ipa
+          path: Recorrido.ipa
+          retention-days: 30
+
+      - name: Publicar como release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="ios-build-${{ github.run_number }}"
+          gh release create "$tag" Recorrido.ipa \
+            --target "${{ github.sha }}" \
+            --title "Recorrido para iOS (compilación ${{ github.run_number }})" \
+            --notes "App de iOS sin firmar. Cargala con Sideloadly o AltStore usando tu Apple ID." \
+            --prerelease

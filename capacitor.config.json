@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.gameenx.recorrido",
+  "appName": "Recorrido",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#ffffff"
+  }
+}

@@ -32,3 +32,13 @@ Son servidores públicos para uso moderado/personal. Para uso comercial o intens
 
 ## Archivos
 `index.html`, `styles.css`, `app.js`, `manifest.webmanifest`, `sw.js`, `icons/`, `vendor/` (Leaflet 1.9.4).
+
+## App de iOS (.ipa)
+La misma app web va dentro de una app nativa hecha con [Capacitor](https://capacitorjs.com) (`ios/`).
+El workflow **App de iOS (.ipa sin firmar)** (`.github/workflows/ios.yml`) la compila en GitHub Actions
+y publica `Recorrido.ipa` como release. Se lanza a mano desde la pestaña Actions o con un tag `ios-v*`.
+
+El `.ipa` sale **sin firmar**: para instalarlo, usá [Sideloadly](https://sideloadly.io) o AltStore desde la
+computadora con tu Apple ID. Con un Apple ID gratis, la app dura 7 días y después hay que volver a cargarla.
+
+Para trabajar en local: `npm install`, `npm run ios:sync` (necesita Node 24) y abrir `ios/App/App.xcodeproj` en Xcode.

@@ -681,7 +681,7 @@ function locate(cb, quiet = false) {
     if (meMarker) meMarker.setLatLng([me.lat, me.lon]);
     else meMarker = L.marker([me.lat, me.lon], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(map);
     cb?.(me);
-  }, () => quiet || toast('Activá la ubicación para Safari en Ajustes › Privacidad › Localización.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  }, () => quiet || toast(window.Capacitor ? 'Activá la ubicación para Recorrido en Ajustes › Privacidad › Localización.' : 'Activá la ubicación para Safari en Ajustes › Privacidad › Localización.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
 }
 
 /* ================= Events ================= */
