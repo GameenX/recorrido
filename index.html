@@ -64,6 +64,19 @@
         <button type="button" role="radio" data-v="foot">A pie</button>
       </div>
 
+      <div id="leave">
+        <h2>Salida</h2>
+        <div class="seg two" id="depart" role="radiogroup" aria-label="Hora de salida">
+          <button type="button" role="radio" data-v="now">Ahora</button>
+          <button type="button" role="radio" data-v="later">Elegir hora</button>
+        </div>
+        <input type="datetime-local" id="departAt" aria-label="Día y hora de salida" hidden>
+        <div class="tt">
+          <p id="tt-status"></p>
+          <button type="button" id="tt-open" class="chip">Configurar</button>
+        </div>
+      </div>
+
       <p class="hint">Mantené apretado el mapa para agregar un punto sin buscarlo.</p>
       <button type="button" id="clear" class="link danger">Borrar todo el recorrido</button>
     </div>
@@ -86,6 +99,26 @@
       <button type="submit" class="primary">Guardar</button>
     </div>
     <button type="button" id="save-del" class="link danger" hidden>Quitar de guardados</button>
+  </form>
+</dialog>
+
+<dialog id="ttdlg" aria-labelledby="tt-title">
+  <form id="ttform" method="dialog">
+    <h3 id="tt-title">Tránsito con TomTom</h3>
+    <p class="dlg-text">Con una clave gratis de TomTom, la app ordena las paradas según el tránsito y te dice a qué hora llegás. La clave queda guardada solo en este teléfono.</p>
+    <ol class="steps">
+      <li>Creá una cuenta en <a href="https://developer.tomtom.com/" target="_blank" rel="noopener">developer.tomtom.com</a> (no pide tarjeta).</li>
+      <li>En tu panel, entrá a <b>Keys</b> y copiá la clave.</li>
+      <li>Pegala acá abajo.</li>
+    </ol>
+    <label for="tt-key">Clave de TomTom</label>
+    <input id="tt-key" type="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <p id="tt-err" class="dlg-err" role="alert" hidden></p>
+    <div class="dlg-actions">
+      <button type="button" id="tt-cancel" class="ghost">Cancelar</button>
+      <button type="submit" id="tt-save" class="primary">Guardar</button>
+    </div>
+    <button type="button" id="tt-del" class="link danger" hidden>Quitar la clave</button>
   </form>
 </dialog>
 

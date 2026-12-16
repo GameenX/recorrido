@@ -171,13 +171,13 @@ const fmtKm = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toLocaleStrin
 
 /* ================= Network ================= */
 // Public map services occasionally answer 429/5xx or drop a request: retry with a short backoff
-async function fetchJSON(url, { signal, tries = 3 } = {}) {
+async function fetchJSON(url, { signal, tries = 3, body } = {}) {
   let last;
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(url, { signal });
+      const r = await fetch(url, body ? { signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { signal });
       if (r.ok) return await r.json();
-      last = new Error('http ' + r.status);
+      last = new Error('http ' + r.status); last.status = r.status;
       if (r.status < 429 && r.status !== 408) break;
     } catch (e) { if (e.name === 'AbortError') throw e; last = e; }
     await new Promise(res => setTimeout(res, 600 * 2 ** i));
@@ -361,6 +361,17 @@ function render() {
   $('route').innerHTML = html.join('');
   $('route').classList.toggle('solved', !!R);
 
+  if (S.depart && !(new Date(S.depart) > Date.now())) S.depart = null; // a past time means "now"
+  $('leave').hidden = S.mode !== 'car';
+  $('depart').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', (b.dataset.v === 'later') === !!S.depart));
+  $('departAt').hidden = !S.depart;
+  if (S.depart) $('departAt').value = S.depart;
+  $('departAt').min = localNow();
+  const u = ttUsage();
+  $('tt-status').textContent = ttKey()
+    ? `Tránsito de TomTom activado. Este mes usaste ${u.matrix.toLocaleString('es-AR')} de ${MATRIX_FREE.toLocaleString('es-AR')} consultas gratis para ordenar paradas.`
+    : 'Sin tránsito: los tiempos son de calles libres. Configurá TomTom para tener en cuenta el tránsito y elegir la hora de salida.';
+  $('tt-open').textContent = ttKey() ? 'Cambiar' : 'Configurar';
   for (const g of ['endmode', 'mode']) {
     const v = g === 'mode' ? S.mode : S.endMode;
     $(g).querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === v));
@@ -378,6 +389,19 @@ function render() {
   drawLine();
 }
 
+function trafficLine(R) {
+  if (S.mode !== 'car') return '';
+  if (!R.traffic) {
+    const why = R.notes?.includes('key') ? 'la clave de TomTom no funciona' : R.notes?.includes('down') ? 'TomTom no respondió' : 'no configuraste TomTom';
+    return `<p class="traffic off">Sin tránsito: ${esc(why)}.</p>`;
+  }
+  const t = R.traffic, parts = [];
+  parts.push(R.depart ? `Salís ${esc(clock(t.departure))}, llegás ${esc(clock(t.arrival))}` : `Llegás ${esc(clock(t.arrival))}`);
+  parts.push(t.delay >= 60 ? `incluye ${esc(fmtTime(t.delay))} de demora por tránsito` : 'sin demoras por tránsito');
+  let txt = `<p class="traffic">${parts.join(', ')}.</p>`;
+  if (!R.orderedWithTraffic && R.notes?.includes('quota')) txt += `<p class="traffic off">El orden se calculó sin tránsito porque se terminó el cupo mensual de TomTom; el tiempo sí lo incluye.</p>`;
+  return txt;
+}
 function renderSummary(ord) {
   const R = S.result, el = $('summary');
   if (!R) { el.hidden = true; el.innerHTML = ''; return; }
@@ -391,6 +415,7 @@ function renderSummary(ord) {
   el.innerHTML = `
     <p class="total">${esc(fmtTime(R.duration))}</p>
     <p class="total-sub">${esc(fmtKm(R.distance))} · ${ord.length} ${ord.length === 1 ? 'parada' : 'paradas'} · ${esc({ car: 'en auto', bike: 'en bici', foot: 'a pie' }[S.mode])}</p>
+    ${trafficLine(R)}
     ${savedTxt}
     <div class="nav">
       ${next ? `<a class="main" href="${esc(appleLink(next))}" target="_blank" rel="noopener">Ir a la parada ${ord.indexOf(next) + 1} en Apple Maps</a>`
@@ -422,6 +447,64 @@ function googleLinks(ord) {
   }
   return out;
 }
+
+/* ================= Traffic (TomTom) ================= */
+// Only for "En auto". The key lives on this phone (localStorage), never in the repository.
+const TT = 'https://api.tomtom.com/';
+const TT_KEY = 'recorrido.tomtom', TT_USE = 'recorrido.tomtom.usage';
+const MATRIX_FREE = 2500; // free Matrix Routing transactions per month
+const ttKey = () => { try { return localStorage.getItem(TT_KEY) || ''; } catch { return ''; } };
+const monthId = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+function ttUsage() {
+  let u = {}; try { u = JSON.parse(localStorage.getItem(TT_USE) || '{}'); } catch {}
+  return u.month === monthId() ? u : { month: monthId(), matrix: 0, routing: 0 };
+}
+function addUsage(kind, n) { const u = ttUsage(); u[kind] = (u[kind] || 0) + n; try { localStorage.setItem(TT_USE, JSON.stringify(u)); } catch {} }
+// TomTom bills a matrix by its size: 5 × the larger side when both sides are over 5, otherwise origins × destinations
+const matrixCost = n => n > 5 ? 5 * n : n * n;
+
+// Departure: 'now', or a local 'YYYY-MM-DDTHH:MM' that is still in the future
+function departure() {
+  if (!S.depart) return { at: 'now', live: true, when: null };
+  const t = new Date(S.depart);
+  if (!(t > Date.now() + 2 * 60e3)) return { at: 'now', live: true, when: null };
+  // without an offset TomTom uses the time zone of the starting point, which is what "salgo a las 8" means
+  return { at: `${S.depart}:00`, live: t - Date.now() < 60 * 60e3, when: t };
+}
+const ttPoint = p => ({ point: { latitude: +p.lat.toFixed(6), longitude: +p.lon.toFixed(6) } });
+
+async function ttMatrix(pts, dep) {
+  const j = await fetchJSON(`${TT}routing/matrix/2?key=${encodeURIComponent(ttKey())}`, {
+    tries: 2,
+    body: { origins: pts.map(ttPoint), destinations: pts.map(ttPoint),
+      options: { departAt: dep.at, traffic: dep.live ? 'live' : 'historical', travelMode: 'car', routeType: 'fastest' } },
+  });
+  const n = pts.length, D = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, k) => i === k ? 0 : null));
+  for (const c of j.data || []) if (c.routeSummary) D[c.originIndex][c.destinationIndex] = c.routeSummary.travelTimeInSeconds;
+  if (D.some((r, i) => r.some((v, k) => v == null && i !== k))) {
+    // a few cells failed: fill them with a slower straight-line guess so the order still works
+    for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) if (D[i][k] == null) {
+      const km = Math.hypot((pts[i].lat - pts[k].lat) * 111, (pts[i].lon - pts[k].lon) * 111 * Math.cos(pts[i].lat * Math.PI / 180));
+      D[i][k] = km * 1.4 / 20 * 3600; // 1.4× detour at 20 km/h
+    }
+  }
+  return D;
+}
+
+async function ttRoute(seqPts, dep) {
+  const path = seqPts.map(p => `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`).join(':');
+  const q = new URLSearchParams({ key: ttKey(), traffic: 'true', departAt: dep.at, routeType: 'fastest', travelMode: 'car', computeTravelTimeFor: 'all', routeRepresentation: 'polyline' });
+  const j = await fetchJSON(`${TT}routing/1/calculateRoute/${path}/json?${q}`, { tries: 2 });
+  const r = j.routes[0], s = r.summary;
+  return {
+    legs: r.legs.map(l => ({ duration: l.summary.travelTimeInSeconds, distance: l.summary.lengthInMeters })),
+    duration: s.travelTimeInSeconds, distance: s.lengthInMeters,
+    geometry: r.legs.flatMap(l => l.points.map(p => [p.longitude, p.latitude])),
+    traffic: { delay: s.trafficDelayInSeconds || 0, free: s.noTrafficTravelTimeInSeconds ?? null, departure: s.departureTime, arrival: s.arrivalTime },
+  };
+}
+// TomTom returns times with the place's own offset ("2026-12-16T09:12:00-03:00"): show them as written
+const clock = iso => iso ? iso.slice(11, 16) : '';
 
 /* ================= Optimisation ================= */
 // D: square matrix of travel cost. s: start index, mids: indices to visit, e: end index or null (open end).
@@ -499,26 +582,49 @@ async function optimise() {
     let e = null;
     if (S.endMode === 'fixed') { pts.push(S.end); e = pts.length - 1; }
     else if (S.endMode === 'loop') e = 0;
-    const coords = pts.map(p => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
-    const tbl = await getJSON(`${prof.osrm}table/v1/driving/${coords}?annotations=duration`);
-    const D = tbl.durations;
     const mids = S.stops.map((_, i) => i + 1);
-    const best = solve(D, 0, mids, e);
+    const traffic = S.mode === 'car' && !!ttKey();
+    const dep = departure();
+    const notes = [];
 
+    // 1. travel times between every pair of points: with traffic from TomTom when we can afford it
+    let D = null, orderedWithTraffic = false;
+    if (traffic) {
+      const cost = matrixCost(pts.length);
+      if (ttUsage().matrix + cost > MATRIX_FREE) notes.push('quota');
+      else {
+        try { D = await ttMatrix(pts, dep); addUsage('matrix', cost); orderedWithTraffic = true; }
+        catch (err) { console.warn('tomtom matrix', err); notes.push(err.status === 403 || err.status === 401 ? 'key' : 'down'); }
+      }
+    }
+    if (!D) {
+      const coords = pts.map(p => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
+      D = (await getJSON(`${prof.osrm}table/v1/driving/${coords}?annotations=duration`)).durations;
+    }
+    const best = solve(D, 0, mids, e);
     const cost = o => { let t = 0, prev = 0; for (const j of o) { t += D[prev][j] ?? 1e12; prev = j; } return t + (e == null ? 0 : D[prev][e] ?? 1e12); };
-    const seqPts = [0, ...best]; if (e != null) seqPts.push(e);
-    const rcoords = seqPts.map(i => `${pts[i].lon.toFixed(6)},${pts[i].lat.toFixed(6)}`).join(';');
-    const rt = await getJSON(`${prof.osrm}route/v1/driving/${rcoords}?overview=full&geometries=geojson&steps=false`);
-    const route = rt.routes[0];
+    const seq = [0, ...best]; if (e != null) seq.push(e);
+
+    // 2. the route itself, in that order
+    let route = null;
+    if (traffic && !notes.includes('key')) {
+      try { route = await ttRoute(seq.map(i => pts[i]), dep); addUsage('routing', 1); }
+      catch (err) { console.warn('tomtom route', err); if (!notes.length) notes.push(err.status === 403 || err.status === 401 ? 'key' : 'down'); }
+    }
+    if (!route) {
+      const rcoords = seq.map(i => `${pts[i].lon.toFixed(6)},${pts[i].lat.toFixed(6)}`).join(';');
+      const r = (await getJSON(`${prof.osrm}route/v1/driving/${rcoords}?overview=full&geometries=geojson&steps=false`)).routes[0];
+      route = { legs: r.legs.map(l => ({ duration: l.duration, distance: l.distance })), duration: r.duration, distance: r.distance, geometry: r.geometry.coordinates, traffic: null };
+    }
     S.result = {
-      order: best.map(i => pts[i].id),
-      legs: route.legs.map(l => ({ duration: l.duration, distance: l.distance })),
-      duration: route.duration, distance: route.distance,
-      geometry: route.geometry.coordinates,
+      order: best.map(i => pts[i].id), ...route,
       cost: cost(best), baseline: cost(mids),
+      orderedWithTraffic, notes, depart: dep.when ? S.depart : null,
     };
     S.done = [];
     save(); render();
+    if (notes.includes('key')) toast('La clave de TomTom no funciona: calculé sin tránsito.');
+    else if (notes.includes('down')) toast('TomTom no respondió: calculé sin tránsito.');
     $('body').scrollTop = 0;
     if (innerWidth < 900) setSnap('half');
     setTimeout(() => { map.once('moveend', () => setTimeout(animateLine, 50)); fitAll(); }, 350);
@@ -609,6 +715,51 @@ $('route').addEventListener('click', e => {
 $('endmode').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b || b.dataset.v === S.endMode) return; S.endMode = b.dataset.v; invalidate(); save(); render(); });
 $('mode').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b || b.dataset.v === S.mode) return; S.mode = b.dataset.v; const had = !!S.result; invalidate(); save(); render(); if (had) optimise(); });
 $('go').addEventListener('click', optimise);
+
+const pad = n => String(n).padStart(2, '0');
+const localStr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function localNow() { return localStr(new Date()); }
+function changedTiming() { const had = !!S.result; invalidate(); save(); render(); if (had) optimise(); }
+$('depart').addEventListener('click', e => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  if (b.dataset.v === 'now') { if (!S.depart) return; S.depart = null; changedTiming(); return; }
+  if (!S.depart) {
+    const d = new Date(Date.now() + 60 * 60e3); d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0); // next quarter hour, an hour from now
+    S.depart = localStr(d); changedTiming();
+  }
+  if (!ttKey()) toast('La hora de salida usa el tránsito previsto: configurá TomTom más abajo.');
+});
+$('departAt').addEventListener('change', e => {
+  const v = e.target.value;
+  if (!v) return;
+  if (!(new Date(v) > Date.now())) { toast('Elegí una hora que todavía no pasó.'); e.target.value = S.depart || ''; return; }
+  S.depart = v; changedTiming();
+});
+
+$('tt-open').addEventListener('click', () => {
+  $('tt-key').value = ttKey(); $('tt-err').hidden = true; $('tt-del').hidden = !ttKey();
+  $('ttdlg').showModal();
+});
+$('tt-cancel').addEventListener('click', () => $('ttdlg').close());
+$('tt-del').addEventListener('click', () => {
+  try { localStorage.removeItem(TT_KEY); } catch {}
+  $('ttdlg').close(); toast('Quitaste la clave de TomTom.'); changedTiming();
+});
+$('ttform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const key = $('tt-key').value.trim(), btn = $('tt-save'), err = $('tt-err');
+  if (!key) { err.textContent = 'Pegá la clave que copiaste de TomTom.'; err.hidden = false; return; }
+  btn.disabled = true; btn.textContent = 'Probando…'; err.hidden = true;
+  try { // one cheap route to check the key works before keeping it
+    await fetchJSON(`${TT}routing/1/calculateRoute/-34.6037,-58.3816:-34.6083,-58.3712/json?key=${encodeURIComponent(key)}&routeRepresentation=summaryOnly`, { tries: 1 });
+    try { localStorage.setItem(TT_KEY, key); } catch {}
+    addUsage('routing', 1);
+    $('ttdlg').close(); toast('Listo: el tránsito de TomTom está activado.'); changedTiming();
+  } catch (x) {
+    err.textContent = x.status === 401 || x.status === 403 ? 'TomTom no aceptó esa clave. Revisá que la copiaste entera.' : 'No se pudo comprobar la clave. Revisá tu conexión e intentá de nuevo.';
+    err.hidden = false;
+  } finally { btn.disabled = false; btn.textContent = 'Guardar'; }
+});
 
 let clearArmed = false;
 $('clear').addEventListener('click', e => {

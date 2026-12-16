@@ -18,11 +18,14 @@ Web app (PWA) para iPhone: cargás un inicio, varias paradas y un final, y calcu
 - Abre cada parada en Apple Maps para navegar, o todo el recorrido en Google Maps (de a 9 paradas por tramo, que es el límite de Google).
 - Tocando el número de una parada la marcás como hecha, y el botón principal pasa a la siguiente.
 - Guarda el recorrido en el teléfono y funciona en modo claro y oscuro.
+- Lugares guardados con un nombre propio (estrella), que aparecen primero en el buscador.
+- Tránsito opcional con TomTom para "En auto": ordena las paradas según el tránsito, muestra la demora y la hora de llegada, y permite elegir la hora de salida ("Salgo a las…") con el tránsito previsto.
 
 ## Servicios que usa (gratis, sin clave)
 - Mapa: tiles estándar de OpenStreetMap (en modo oscuro se invierten con CSS).
 - Búsqueda: Photon (komoot), con Nominatim de respaldo.
 - Rutas y matriz de tiempos: OSRM en routing.openstreetmap.de.
+- Tránsito (opcional): TomTom Matrix Routing v2 y Calculate Route. Cada usuario pega su propia clave gratis en la app; queda solo en su teléfono. Cupo gratis mensual: 2.500 transacciones de matriz (N puntos cuestan 5×N, o N² si son 5 o menos) y 20.000 rutas. La app cuenta el uso del mes y, si el cupo de matriz no alcanza, ordena sin tránsito pero calcula el tiempo con tránsito.
 
 Son servidores públicos para uso moderado/personal. Para uso comercial o intensivo conviene cambiar a un proveedor propio (las URLs están arriba de todo en `app.js`).
 
