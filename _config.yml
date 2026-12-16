@@ -1,0 +1,9 @@
+# GitHub Pages only serves the web app; the native iOS project and tooling stay out of the site
+exclude:
+  - ios
+  - node_modules
+  - scripts
+  - package.json
+  - package-lock.json
+  - capacitor.config.json
+  - README.md
