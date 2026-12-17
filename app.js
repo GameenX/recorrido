@@ -116,17 +116,24 @@ function setSnap(name, anim = true) {
   sheet.classList.toggle('anim', anim);
   sheet.style.setProperty('--y', snapY(name) + 'px');
 }
+const sheetGesture = {};
 {
-  let y0 = 0, start = 0, t0 = 0, dragging = false;
+  // A touch on the handle or the search bar is a drag only once the finger moves more than a few
+  // points: until then nothing happens, so a swipe that starts on the search field never opens it.
+  let y0 = 0, start = 0, t0 = 0, dragging = false, moved = false;
+  sheetGesture.moved = () => moved;
+  const SLOP = 8;
   const down = e => {
-    if (innerWidth >= 900 || e.target.closest('input,button')) return;
-    dragging = true; y0 = e.clientY; t0 = performance.now();
+    if (innerWidth >= 900 || e.target.closest('button')) return;
+    dragging = true; moved = false; y0 = e.clientY; t0 = performance.now();
     start = parseFloat(sheet.style.getPropertyValue('--y')) || 0;
     sheet.classList.remove('anim');
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const move = e => {
     if (!dragging) return;
+    if (!moved && Math.abs(e.clientY - y0) < SLOP) return;
+    moved = true;
     const y = Math.max(0, Math.min(snapY('peek'), start + e.clientY - y0));
     sheet.style.setProperty('--y', y + 'px');
   };
@@ -135,7 +142,8 @@ function setSnap(name, anim = true) {
     dragging = false;
     const dy = e.clientY - y0, v = dy / Math.max(1, performance.now() - t0);
     const cur = parseFloat(sheet.style.getPropertyValue('--y')) || 0;
-    if (Math.abs(dy) < 6) { setSnap(snap === 'peek' ? 'half' : snap === 'half' ? 'full' : 'half'); return; }
+    if (!moved && e.target.closest?.('input')) return; // a tap on the search field: it opens on touchend
+    if (!moved) { setSnap(snap === 'peek' ? 'half' : snap === 'half' ? 'full' : 'half'); return; }
     const names = ['full', 'half', 'peek'];
     let pick;
     if (Math.abs(v) > 0.5) { const i = names.indexOf(snap); pick = names[Math.max(0, Math.min(2, i + (v > 0 ? 1 : -1)))]; }
@@ -685,13 +693,19 @@ function locate(cb, quiet = false) {
 }
 
 /* ================= Events ================= */
-// Open the sheet before the field takes focus: if it is still half-open when the keyboard
-// appears, iOS scrolls the whole page up and the field ends up above the screen.
-$('q').addEventListener('pointerdown', () => { if (!target) openSearch(); });
-// the sheet moved under the finger, so give the field focus ourselves when the touch ends
-const grabFocus = e => { if (document.activeElement !== $('q')) { e.preventDefault(); $('q').focus({ preventScroll: true }); } };
+// The search field opens when the finger lifts without having moved (a tap), never on touch down:
+// a swipe that starts on it only moves the sheet. The sheet is opened before the field takes focus,
+// otherwise iOS scrolls the whole page up to clear the keyboard and the field ends up off screen.
+const grabFocus = e => {
+  if (sheetGesture.moved?.()) { e.preventDefault(); return; } // it was a swipe: no focus, no keyboard
+  if (document.activeElement === $('q')) return;
+  e.preventDefault();
+  if (!target) openSearch();
+  $('q').focus({ preventScroll: true });
+};
 $('q').addEventListener('touchend', grabFocus);
 $('q').addEventListener('pointerup', e => { if (e.pointerType === 'mouse') grabFocus(e); });
+$('q').addEventListener('mousedown', e => { if (innerWidth < 900) e.preventDefault(); }); // focus comes from grabFocus
 $('q').addEventListener('focus', () => { if (!target) openSearch(); });
 // The page itself must never scroll; only the list inside the sheet does
 const pin = () => { if (scrollX || scrollY) scrollTo(0, 0); };
